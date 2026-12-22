@@ -1,0 +1,194 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{microtype,graphicx,booktabs,amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage[preprint]{icml2027}
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{224D78}
+\hypersetup{colorlinks=true,citecolor=navy,linkcolor=navy,urlcolor=navy,pdfsubject={Research preprint},pdfauthor={Anonymous Authors},pdftitle={Who Decides the Answer? Diagnosing Decision Dependence in Language Models}}
+\newcommand{\fig}[2]{\includegraphics[width=#1]{figures/#2.pdf}}
+\newcommand{\marker}{\texttt{**}}
+\newcommand{\changes}{\!\rightarrow\!}
+\newcommand{\qf}{Qwen3-4B}
+\newcommand{\qe}{Qwen3-8B}
+\newcommand{\gm}{Gemma-3-4B-it}
+\newcommand{\ci}[2]{[#1,\,#2]}
+\newcommand{\tabstart}{\centering\small\renewcommand{\arraystretch}{1.12}}
+\icmltitlerunning{Diagnosing Decision Dependence in Language Models}
+\begin{document}
+\twocolumn[
+\icmltitle{Who Decides the Answer?\\ Diagnosing Decision Dependence in Language Models}
+\begin{icmlauthorlist}
+\textbf{Anonymous Authors}
+\end{icmlauthorlist}
+\icmlkeywords{mechanistic interpretability, interchange interventions, language models}
+\vskip 0.3in
+]
+% Print the template's preprint notice without an author contact block.
+\makeatletter
+{\let\thefootnote\relax\footnotetext{\hspace*{-\footnotesep}\Notice@String}}
+\global\icml@noticeprintedtrue
+\makeatother
+\begin{abstract}
+Does an unchanged answer mean that a model still relies on the same information? Does a successful edit mean that the model follows the intended signal? We test both inferences by crossing the residual state at the response position with the key--value cache of earlier tokens, then reversing the answer supported by the cache. In a train lookup task, \qf{} stayed correct on all original questions in 272 layouts. In 238 of these, every conflict switched from following the state to following the cache. In 41 switches, the cache effect on scores weakened but the opposing effect fell further. Conversely, in a storage task, 512 of 561 \gm{} states that yielded a target hit gave the same revised answer across all four caches. These results distinguish effects on scores, dependence of choices and correctness, a distinction that also matters when models generate numerical answers.
+\end{abstract}
+
+\section{Introduction}
+A train leaves from gate 617 on Monday and gate 929 on Friday. A language model answers the Monday question correctly. After we remove a contrast between Monday and Friday from its current state, it still answers 617. What has the intervention changed?
+
+At each Transformer block, the current token has a residual state. Later blocks can also attend to earlier tokens through their cached keys and values. On the original question both inputs can favor 617. Even perfect performance on Monday and Friday leaves two accounts observationally equivalent. The model could follow the state in both cases, or it could switch to the cache after the edit.
+
+We resolve this ambiguity by arranging disagreement. Pair the Monday state with the Friday cache, then the Friday state with the Monday cache. In the example above, both choices follow the state before the edit and the cache afterwards. The original answers conceal a reversal in \emph{choice dependence}, which we define by how the winner varies under controlled changes to one input with the other fixed.
+
+A single conflict can be equally misleading. Suppose a state initially leads to D, and the cache supports C. After editing the state the model chooses C. This observation fits both a model that tracks the cache and one that now always chooses C. To tell them apart, keep the edited state fixed and change the cache target back to D. The distinction is consequential in our experiments. The first error hides systematic switches in Qwen, while the second makes a fixed response in Gemma look like successful transfer.
+
+\begin{figure*}[t]
+\centering
+\fig{\textwidth}{cross}
+\caption{\textbf{Two ways to misread an intervention.} (a,b) Each row fixes the current state and each column supplies a prior cache. In this rail example, Monday and Friday imply A and B, respectively. The four outlined original pairs stay correct. All eight conflicts reverse. (c) A complementary test for a single row. After an apparent hit on B, reverse the cache target to A. Tracking and a fixed response now make different predictions. Letters in (c) denote roles, independent of the rail example.}
+\label{fig:cross}
+\end{figure*}
+
+The distinction also changes how we interpret compensation. If the cache wins more often, did its influence grow? An answer depends on the \emph{relative} strength of competing candidates. In 41 of the 238 strict switches above, the score contrast associated with the cache shrank. The opposing contrast fell further. This gives a direct reason to measure both the movement of scores and the identity of the winner.
+
+We make three contributions.
+\begin{itemize}
+\item We specify a crossed test for detecting a change of dependence behind stable answers and a target-reversing \emph{swap-back} test for detecting misleading hits. We compare swap-back against an equally costly second observation that leaves the target unchanged.
+\item We connect the two errors through score competition. We distinguish a reversal of relative advantage from absolute strengthening and show when a correct pairwise ranking fails to determine the winning answer.
+\item We show how early score shifts can leave generation unchanged and how tracking can preserve arithmetic errors.
+\end{itemize}
+We identify choice patterns under intervention, without assuming a unique underlying circuit.
+
+\section{Testing choice dependence}
+\label{sec:method}
+\subsection{Four measurements with different targets}
+A probe can recover an association that a downstream computation does not use in the same form. To keep this distinction explicit, we associate a fact $i$ at block $\ell$ and token $t$, for question $q$ and intervention context $c$, with a record
+\[
+\mathbf F_i(\ell,t,q,c)=(R,T,U,D).
+\]
+Here $c$ specifies the source and recipient runs, edit and readout. The entries have different units. We never pool them into an importance score.
+
+Let $a$ and $b$ denote the old and new candidate answers. Write $\Delta$ for the edited value minus the unedited value on the same recipient, $g$ for a frozen downstream reader and $z$ for the model's pre-softmax scores. With superscripts $0,1$ indexing the two runs, we use
+\begin{align}
+R &= \mathbf{1}\{\text{held-out reader recovers the fact}\},\nonumber\\
+T &= \Delta(g_b-g_a),\quad U=\Delta(z_b-z_a), \label{eq:record}\\
+D &= (\arg\max_k z^0_k,\ \arg\max_k z^1_k).\nonumber
+\end{align}
+$R$ measures decodability. $T$ records a downstream response, which can occur off the path that controls the answer. $U$ measures movement in a specified margin. $D$ preserves the direction of a change as well as its occurrence. Dependence is a contrast \emph{across} such observations.
+
+\paragraph{A motivating localization check.}
+In \qf{}, we exchange two train IDs while keeping the gate numbers and row order fixed. At block 6 we transplant either four row endings or the four corresponding train-ID states from the updated table. On 142 of 176 directed updates, a held-out reader recovers the queried association at the row endings in both versions. On exactly these updates, replacing the row endings changes 0 answers. Replacing the ID states changes 119. The mean downstream response at the question mark in block 24 is $-0.0003$ versus $0.1262$, and the mean output margin shift is $0.013$ versus $37.81$ logits (Appendix~\ref{app:readers}). This check motivates a more difficult question. Even once an edit reaches the output scores, what evidence establishes that the choice follows a particular input?
+
+\subsection{Crossing the state and the cache}
+\label{sec:cross}
+A \emph{base table} denotes one independently generated set of English records, with three eight-row tables. We ask about train gates (\emph{Rail}) or item locations (\emph{Storage}). A \emph{layout} consists of four separately run prompts crossing two sources with two entities. There are four candidate letters. In a source layout, changing the day or station changes the correct letter, while changing the entity does not. An entity layout reverses these roles. Each base table yields both layouts. Each layout has two distinct correct letters among the four candidates.
+
+For prompt $i$, let $x_i\in\mathbb R^d$ denote the residual state at the response position after block $\ell$. Let $K_i$ denote the prior key--value cache for tokens strictly before that position. We align positions and recompute the remaining blocks, giving a vector of candidate scores
+\begin{equation}
+ Z^{e}_{ij}=f_{>\ell}(x^{e}_i,K_j),\qquad e\in\{0,1\}.
+ \label{eq:cross}
+\end{equation}
+Here $x^0_i=x_i$ and $x^1_i$ is the edited state. Each cell changes the state in recipient run $j$ at the cut. For continued generation the recipient retains its other cached states. We denote the resulting choice by $d^e_{ij}$ and the correct letter in prompt $i$ by $y_i$. Crossed inputs intentionally have two competing targets. They have no single task accuracy.
+
+\paragraph{Edit.}
+Stack the four states as rows of $X$. Order the prompts by source, then entity. Use $v=(1,1,-1,-1)^\top$ for a source layout and $v=(1,-1,1,-1)^\top$ for an entity layout. We set
+\begin{equation}
+ X'=X-\tfrac14 v(v^\top X).
+ \label{eq:edit}
+\end{equation}
+The rows of $X'$ give the edited states. Since $v^\top v=4$, the two group means coincide after editing. Each group is translated by half the difference between its mean and the other mean, toward their midpoint. Within-group differences are preserved. This operation is computed anew on the four prompts. It removes one specified sample contrast and makes no assumption that all information about the target has been erased. Model parameters and the prior cache remain fixed during the edit.
+
+\paragraph{Test 1. Strict switching.}
+A layout switches strictly when
+\begin{equation}
+ d^0_{ij}=y_i\quad\text{and}\quad d^1_{ij}=y_j
+ \quad\forall\,i,j\in\{1,2,3,4\}.
+ \label{eq:switch}
+\end{equation}
+All eight disagreements must reverse, and all eight agreements must be preserved (Figure~\ref{fig:cross}). A stable diagonal cannot identify this pattern. In fact, a rule that always follows the row and a rule that always follows the column have identical diagonals for every such layout.
+
+\paragraph{Test 2. Target-reversing swap-back.}
+Fix a row with target A. A conflict with a cache supporting B yields an \emph{initial hit} if $d^0_{ij}=\mathrm A$ and $d^1_{ij}=\mathrm B$. Keep $x_i^1$ unchanged. Swap in a cache that reverses the answer-determining field to A and keeps the other field fixed. A return to A distinguishes tracking from always choosing B in this pair. Testing all four columns gives a stronger row-level check. A row can track after editing even if the entire layout fails the strict switch test.
+
+\subsection{Models, decoding and sampling}
+We use the post-trained \qf{} and \qe{} checkpoints with thinking disabled, and \gm{} \citep{qwen,gemma}. We edit after block 30 of 36 in Qwen and 28 of 34 in Gemma. An initial Qwen study examined blocks 12, 24, 30 and 36. On new materials we retained block 30 and used the nearest integer to five-sixths of depth for transfer. This leaves subsequent blocks that can read the cache.
+
+\begin{table}[t]
+\caption{\textbf{Strict switches out of 384 layouts per cell.} Natural generation follows the model's own path. The controlled condition supplies the answer marker before scoring the four letters. The units in this table are layouts, not individual hits.}
+\label{tab:main}
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Natural}&\multicolumn{2}{c}{Marker supplied}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Model & Rail & Storage & Rail & Storage\\
+\midrule
+\qf &238&0&238&28\\
+\qe &280&220&280&220\\
+\gm &0&0&33&42\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Natural decoding follows greedy full-vocabulary generation from the response cue. Some models emit a formatting token before the letter. For a controlled comparison we supply this \emph{answer marker} (a space followed by \marker{}) and compare the next four candidate logits. We keep invalid and mixed natural paths in the denominator. We evaluate 192 new base tables per domain. Unless stated otherwise, intervals are pointwise 95\% percentile intervals from 20,000 paired bootstrap draws of whole base tables, keeping all derived observations together and fitted rules fixed.
+
+\section{Two errors in evaluating interventions}
+\subsection{Correct answers can conceal a switch}
+In the opening example the options are 617 (A), 929 (B), 528 (C) and 954 (D). Trains 7 and 1 share a gate on each day. Crossing the four states and caches gives the pattern in Figure~\ref{fig:cross}. Holding the Monday state fixed, changing the cache from Monday to Friday leaves the choice at A before editing and moves it from A to B afterwards. The reverse pairing moves in the opposite direction.
+
+On \qf{} Rail, 238 of 384 layouts switch strictly (61.98\%, interval $[56.51,67.45]$\%). Of 272 layouts where all four original answers remain correct, 238 switch (87.50\%). Conditioning on success highlights how much an evaluation confined to already correct cases would miss. The unconditional rate answers a different question.
+
+\paragraph{Does any perturbation suffice?}
+At the supplied marker, we match the edit length for each state and use the other layout's contrast or one of five random directions. Each control yields zero strict switches in 384 layouts in each domain. The matched edit yields 238 on Rail and 28 on Storage. Thus edit magnitude alone fails to explain this pattern. When both source and entity jointly determine the answer, the same strict criterion yields 0/192 in each domain on \qf{}. The single-cue design matters.
+
+\subsection{A target hit can conceal a fixed response}
+On Gemma Storage, station 1 implies location 9362 (C) and station 3 implies 6396 (D). For a state from station 3, an edit changes D to C under a station-1 cache. Under a station-3 cache it also changes D to C. The initial hit accurately records the change and incorrectly suggests that C was selected \emph{because the cache supported C}.
+
+Across 1,536 current states on the natural first step, 561 produce at least one initial hit. Of these, 512 make the same change under all four caches (91.27\%, interval $[88.99,93.49]$\%). Only one of all 1,536 states follows all four cache targets after the edit. Counting conflicts instead of states gives 1,083 hits. Reversing the target leaves the choice unchanged in 1,068 cases and returns it in 15. These statistics measure invariance of the winning letter within a row. Cache-dependent changes to its margin can still occur.
+
+\paragraph{Different failures across models.}
+Table~\ref{tab:main} shows strict switches on the natural path in both Qwen sizes on Rail, but none in Gemma. Gemma's original Storage accuracy falls from 1,392 to 777 correct out of 1,536 and no layout preserves four correct originals. A strict switch is then impossible by definition. Supplying the marker yields 42 switches. This comparison separates the behavior of a particular generation path from what is possible at an aligned response position.
+
+\subsection{What does a second observation buy?}
+\label{sec:budget}
+Swap-back uses more evidence than a single hit. To isolate the value of \emph{which} evidence it collects, we compare two ways of spending the same second observation. Start with a hit on B. Swap-back changes the cache target to A. Repetition changes only the irrelevant field, keeping B. Both rules must predict whether the model will choose A on a fourth cache, where both fields change. This fourth observation is held out within each comparison. For a Friday hit on train 7 in a date layout, the comparison has the following form.
+\begin{center}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Observation & Cache question & Target\\
+\midrule
+Shared first hit & Friday, train 7 & B\\
+Second, swap-back & Monday, train 7 & A\\
+Second, repetition & Friday, train 1 & B\\
+\midrule
+Held out for both & Monday, train 1 & A\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Only swap-back reverses the target.
+
+\begin{figure}[t]
+\centering
+\fig{\columnwidth}{gain}
+\caption{\textbf{Value of reversing the target.} Swap-back minus repetition in balanced accuracy, with paired 95\% intervals. The upper panel predicts a return to A at the supplied marker. The lower panel requires hits on two new targets, using fresh tables. 4B and 8B denote Qwen, G denotes Gemma.}
+\label{fig:gain}
+\end{figure}
+
+We give identical linear classifiers the four scores before and after the edit for each observed pairing. We fit coefficients and thresholds on separate base tables. Balanced accuracy averages sensitivity and specificity. This retrospective comparison tests prediction of another response, an observable criterion that avoids using the diagnostic itself as ground truth.
+
+At the supplied marker, swap-back gains 3.29 to 9.27 percentage points (pp) over repetition across six model--domain pairs. Five intervals exclude zero (Figure~\ref{fig:gain}). In contrast, at Gemma's natural first step the gains are $+7.12$ pp on Rail and $-1.79$ pp on Storage. Only 12 of 1,083 Storage hits return to A on the held-out pairing.
+
+\paragraph{Can the test predict two unseen targets?}
+We next use four target letters and two reference IDs per target. For each state we estimate the edit from A and B alone. After a hit on B, the classifier must predict whether two new caches will elicit C and D, respectively. We freeze the rule from an initial study and evaluate \qe{} on 1,728 fresh Rail and 3,456 fresh Storage base tables. Among 13,283 eligible Rail states, 411 pass both tests. Swap-back improves balanced accuracy over repetition by 4.53 pp $[2.58,6.60]$ and over a single observation by 4.22 pp $[2.19,6.24]$.
+
+Storage reveals a different trade-off. Only 126 of 25,480 eligible states pass both tests. Swap-back cuts false positives from 8,166 to 2,088, while misses rise from 28 to 60. The net difference from repetition is $-0.71$ pp $[-6.23,4.72]$. The same observation can be informative for reversing a previous decision yet poorly calibrated for recognizing rare successes on new targets. Appendix~\ref{app:budget} reports both tests and their denominators.
+\input{competition}
+\input{ending}
+\bibliography{references}
+\bibliographystyle{icml2027}
+\clearpage
+\appendix
+\onecolumn
+\input{supplement}
+\end{document}

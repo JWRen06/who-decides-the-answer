@@ -1,0 +1,69 @@
+\section{Offline checks on the competition account}
+\label{app:offset}
+\paragraph{Offset correction.}
+Equation~\ref{eq:threshold} suggests a diagnostic check. If a persistent preference masks a correctly directed response, reducing it should sometimes improve agreement with the cache. We test this on saved four-candidate logits. The endpoint is a match to the cache target in the crossed experiment, distinct from natural task accuracy.
+
+We use 48 calibration and 192 separate validation base tables per domain. For each edited state split four caches into two pairs by the irrelevant field. Each pair contains both targets. Identify the two candidates with the highest mean scores on the first pair. Subtract half their mean difference from the leader and add it to the runner-up on the second pair. Retain all four candidates. Exchange the roles of the two pairs. The unit of benefit is the net increase in cache matches across the 16 cells.
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Storage position & \qf{} change (pp) & \gm{} change (pp)\\
+\midrule
+Direct & $+29.56\ [27.38,31.63]$ & $-14.93\ [-16.78,-13.05]$\\
+Marker supplied & $+24.52\ [22.84,26.25]$ & $+22.36\ [20.66,24.05]$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The 32 main conditions cross two models, two domains, two record phrasings, two layouts and two positions. Mean agreement increases in 28 and decreases in four. A direction vote based on calibration scores and the sign of the directly measured calibration gain agree on all 32 decisions and both classify all 32 correctly. The direction rule gives no additional policy benefit on this comparison.
+
+\paragraph{Magnitude forecast.}
+Using known targets and pre-edit crossed scores, we simulate the change in matches and fit a univariate regression with intercept to the simulated gain on earlier materials. Predicting the condition mean gives mean squared error 8.455 in squared cells. The fitted simulation gives 5.958, an improvement of 2.498 $[2.142,2.871]$ from unrounded values. The uncalibrated simulation gives 8.972. These are offline forecasts conditional on labeled layouts.
+
+\paragraph{A stress case.}
+On the first 48 separate validation tables in Gemma Storage with the marker supplied, the gain is $+22.40$ pp in the original format and $+22.04$ pp under option rotation. Regrouping records into four blocks with balanced candidate frequencies changes the gain to $-4.20$ pp. Across 3,072 cells the two-target comparison gains 63 matches, but the other candidates take 192 more, giving a net loss of 129. A separate failure occurs in forecasting. The uncalibrated simulation predicts $-3.68$ pp, while the fitted regression raises the forecast to $+9.61$ pp. The regrouping changes length, content and frequencies together. This post hoc example distinguishes errors in winner selection from errors in forecasting the benefit of a correction.
+
+\clearpage
+\section{Generation and numerical continuation}
+\label{app:num}
+\paragraph{Cache segments.}
+The newline experiment uses 216 base tables per domain. The common marker is processed after exchanging the earlier segment or newline cache. For the bidirectional earlier-segment test the paired-table intervals are $[99.65,100]$\% on Rail and $[99.62,100]$\% on Storage. Each crossed four-cell group also supplies two comparisons that hold the earlier cache fixed. On Storage, 122 of 1,728 pairs do not both emit the marker. The conditional analysis preserves the aligned processing step and the all-pairs count in Section~\ref{sec:stage} shows the effect of treating them as failures.
+
+\paragraph{Separating reference reproduction from correctness.}
+In one numerical layout the two reports list 22 and 25 against a common baseline of 12. The required changes are 10 and 13. Fixing one fully edited state and varying the recipient gives the example below. The second wording changes how the question is asked, keeping the facts fixed.
+
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+Wording & Independent answers & Crossed answers & Both reproduced & Both correct\\
+\midrule
+First & 9, 13 & 9, 13 & Yes & No\\
+Second & 10, 13 & 10, 13 & Yes & Yes\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Controlled continuation.}
+For each layout whose two correct responses share a nonempty beginning we provide that beginning, then allow the model to complete its numerical answer. In the example below, we supply 6 for targets 60 and 63. The early exchange occurs at the end of the prompt, the late exchange after processing 6. We hold block depth fixed. The two conflicts show why a null effect of an early swap cannot be interpreted without considering later access to the cache.
+
+\begin{center}
+\begin{tabular}{llcc}
+\toprule
+Recipient & State donor & Early exchange & Late exchange\\
+\midrule
+Report A & Report A &60&60\\
+Report A & Report B &60&63\\
+Report B & Report A &63&60\\
+Report B & Report B &63&63\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Across the 60 eligible layouts the increase in paired success when varying the current state is $44.58$ pp $[31.04,57.71]$. When varying the cache the difference is $-50.42$ pp $[-62.08,-38.13]$. The full four-cell reversal illustrated above occurs in 86/240 groups. Among the 65 groups where the independent and early-exchange runs naturally reach the common beginning, 14 show the full reversal. These rates describe controlled continuation.
+
+\paragraph{Holding the prompt endpoint fixed.}
+In a further continuation test we exchange the state at the end of the prompt and then hold the final prompt token's cache entries fixed across all 36 blocks. We replace only the earlier cache. A change from the first report's correct number to the second report's correct number occurs 505/960 times when the designated report changes, versus 4/960 when only wording changes. The paired difference is $52.19$ pp $[40.21,63.65]$. Wording alone changes the complete value in 140/960 comparisons. Counting any change would answer a different question.
+
+\paragraph{Task selection.}
+An exploratory long-integer task derived from UK education reports yielded 65/200 correct answers with a single report and 117/800 with two conflicting reports across 25 entities. Only 8/800 responses matched the alternative report. The large fraction of other errors made this a poor setting for attributing failures to report choice. We kept it separate from the adapted TAT-QA analysis.

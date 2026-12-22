@@ -1,0 +1,99 @@
+\section{Swap-back, repetition and new targets}
+\label{app:budget}
+\subsection{A matched comparison with a held-out response}
+We use A and B as roles. Let a cache be indexed by its target and an irrelevant field $b\in\{0,1\}$. Relabel the first hit as $(\mathrm B,0)$. With the same current state, swap-back observes $(\mathrm A,0)$ and repetition observes $(\mathrm B,1)$. The outcome is whether $(\mathrm A,1)$ elicits A after the edit. Neither rule sees that response in this case. A state can enter twice with different first hits. The test column for one comparison can be an observed column in another. All such observations stay together in the calibration split, evaluation split and resampling.
+
+\paragraph{Features and fitting.}
+For an observation, compute the A-minus-B logit gap and the two other candidates' gaps relative to B, sorting the latter two. Concatenate these three values before and after editing. For the two-target study, both rules also receive the indicator that the test pairing is diagonal. Each model and domain has 192 calibration base tables and 192 distinct evaluation base tables. We standardize each feature on the calibration data, using a scale of one for standard deviations below $10^{-10}$. Given class means $\mu_1,\mu_0$ and pooled within-class covariance $S$ with denominator $n$, use
+\[
+ w=(S+0.05I)^{-1}(\mu_1-\mu_0),\qquad
+ \widehat y=\mathbf{1}\{w^\top x\geq \tau\}.
+\]
+Choose the lowest cutoff maximizing calibration balanced accuracy. Apply the frozen transformation, weights and cutoff to the evaluation data. Each bootstrap draw resamples base tables in common across methods. Draws without one class are omitted for balanced accuracy. Confidence intervals are pointwise and retrospective comparisons have no multiplicity adjustment.
+
+\begin{table}[h]
+\caption{\textbf{Returning to the original target.} Eligible initial hits, balanced accuracy (\%) and paired difference (pp) at the supplied marker. Because differences use unrounded scores, they can differ from subtractions of displayed values.}
+\tabstart
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrl@{}}
+\toprule
+Model & Domain & Initial hits & Repetition & Swap-back & Difference [95\% interval]\\
+\midrule
+\qf & Rail&2,560&87.05&90.34&$+3.29\ [-0.94,7.80]$\\
+& Storage&1,566&89.00&93.14&$+4.14\ [2.38,5.97]$\\
+\qe & Rail&2,806&86.42&91.72&$+5.30\ [1.33,10.03]$\\
+& Storage&2,568&84.23&90.92&$+6.69\ [3.29,10.56]$\\
+\gm & Rail&1,569&84.22&93.50&$+9.27\ [6.80,11.79]$\\
+& Storage&1,496&88.96&95.04&$+6.08\ [4.10,8.11]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At Gemma's natural first step the corresponding differences are $+7.12$ pp $[4.12,10.26]$ on Rail and $-1.79$ pp $[-12.52,3.41]$ on Storage. For Rail, among 1,349 initial hits, 1,057 keep the same letter on swap-back, 284 return to the original target and eight give another answer. The analogous Storage counts are 1,068, 15 and zero. The latter 15 returns on the swap-back observation and the 12 returns on the held-out pairing refer to different columns.
+
+\subsection{Four targets and two competing rivals}
+We use four distinct lookup targets and two irrelevant reference IDs, producing eight aligned prompts per base table. Each group of 216 tables covers all 24 answer permutations and nine derangements assigning initial conflicts. For each state, its own target and its assigned conflict define A and B. We estimate the contrast using the two reference IDs for each of A and B. C and D denote the other two targets and play no role in that contrast. We vary the prior cache over the eight prompts, retaining the same edited vector in each row. The ranking check includes all states. The predictive check conditions on an initial change from A to B.
+
+\begin{table}[h]
+\caption{\textbf{Correct C/D ranking with a rival winning at least once.} Counts out of 1,728 states. The right column gives the matched edit's paired-table bootstrap interval for the proportion in percent. Gemma Rail was the discovery condition.}
+\tabstart
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrl@{}}
+\toprule
+Model& Domain & Unedited & Matched & Random & Matched (\%) & 95\% interval\\
+\midrule
+\gm & Rail &1,611&1,655&1,452&95.78&Discovery\\
+&Storage&1,151&1,353&968&78.30&$[74.71,81.71]$\\
+\qe &Rail&1,725&1,683&1,726&97.40&$[96.24,98.44]$\\
+&Storage&1,721&1,720&1,719&99.54&$[99.02,99.94]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Testing both new targets.}
+The positive class requires the edited winner to be C with one new cache and D with the other. For the first trial, repeat and swap-back we construct the same six logit features as above. The single-observation baseline receives six features and each two-observation rule receives twelve. None receives outcomes for C or D. We use the same discriminant fitting procedure and separate sets of 216 calibration and 216 scoring tables per model and domain.
+
+\begin{table}[h]
+\caption{\textbf{Initial four-target comparison.} Positive counts require both new targets to win. Each positive-table count refers to distinct base tables. Scores are balanced accuracies in percent and differences are in pp.}
+\tabstart
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrl@{}}
+\toprule
+Model& Domain& Eligible& Positive& Pos. tables& Repeat& Swap-back& Difference [95\% interval]\\
+\midrule
+\qe&Rail&1,668&40&21&87.84&93.13&$+5.29\ [-1.30,12.80]$\\
+&Storage&1,581&6&4&83.52&87.86&$+4.33\ [-36.70,13.76]$\\
+Gemma&Rail&1,232&6&3&50.00&50.00&$0.00\ [0.00,0.00]$\\
+&Storage&959&9&7&50.00&50.00&$0.00\ [0.00,0.00]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Both Gemma rules predict the negative class throughout. Only \qe{} Rail has positives on at least 20 tables in this sample. The result motivates testing a frozen rule on additional tables, particularly in Storage where positives are sparse.
+
+\paragraph{Fresh-table evaluation.}
+Before scoring the additional \qe{} tables, we fixed the sample sizes, marker, classifier, thresholds and comparison criteria. Each class had to occur on at least 20 base tables per domain. Both lower interval endpoints for the gain over repetition and over a single observation had to exceed zero. New tables form eight Rail and sixteen Storage groups of 216 tables each. Calibration is unchanged. The new tables test transfer within the same data generator.
+
+\newpage
+\begin{table}[!ht]
+\caption{\textbf{Fresh-table confirmation.} The upper rows give sample sizes. The middle rows show balanced accuracy and differences with paired 95\% intervals. The final rows report errors and precision at the frozen thresholds.}
+\tabstart
+\begin{tabular*}{0.94\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+ & Rail & Storage\\
+\midrule
+Base tables &1,728&3,456\\
+Tables with positive / negative cases &203 / 1,728&88 / 3,456\\
+Positive / eligible states &411 / 13,283&126 / 25,480\\
+\midrule
+Single observation (\%) &87.41&73.01\\
+Repetition (\%) &87.10&72.78\\
+Swap-back (\%) &91.63&72.07\\
+Swap-back minus repetition (pp) &$+4.53\ [2.58,6.60]$&$-0.71\ [-6.23,4.72]$\\
+Swap-back minus single (pp) &$+4.22\ [2.19,6.24]$&$-0.94\ [-6.31,4.28]$\\
+\midrule
+False positives, repetition / swap-back &1,818 / 1,278&8,166 / 2,088\\
+False negatives, repetition / swap-back &48 / 28&28 / 60\\
+Swap-back precision (\%) &23.06&3.06\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Both domains meet the coverage criterion. Only Rail clears both comparisons. Storage specificity increases by 23.97 pp but sensitivity drops by 25.40 pp. The prevalence of successes is less than one percent on Storage. Balanced accuracy weights the two classes equally, while precision reports the fraction of predicted successes that actually succeed.

@@ -1,0 +1,92 @@
+\section{How a weaker signal can win}
+\label{sec:margin}
+The two errors have a common origin. An intervention moves scores continuously, while the choice reports only which candidate is ahead. We first ask how changing the cache affects a score \emph{before} it changes the winner. We then test whether winning requires an increase in that effect.
+
+\subsection{A cache can matter before it wins}
+Consider train 7 with the Monday state fixed. The A-minus-B margin before editing is $22.25$ under the Monday cache and $3.50$ under the Friday cache. Both predict A. Editing the same state lowers the margins to $6.00$ and $-15.50$. The Friday cache already reduced the advantage of A by $18.75$ logits before any edit. Observing the unedited choice alone conceals this sensitivity.
+
+We test whether these differences help anticipate the edited winner on new tables. Starting from the unedited $4\times4$ score array, we subtract the designated row-group contrast in score space. We then either discard variation across caches within a row or keep it with a coefficient fitted on separate tables. On \qf{} Rail with the marker supplied, retaining variation raises accuracy from 57.73\% to 96.44\% over 6,144 cells. A simple additive row-and-column rule reaches 96.48\%. The gain comes from retaining information about which cache is present. A more expressive predictor adds little here (Appendix~\ref{app:forecast}).
+
+\subsection{Relative advantage and absolute strength}
+Let $p,r$ be the two target letters in a layout. Define $M_{ij}=Z_{ij,p}-Z_{ij,r}$ and $u_i=+1$ if $y_i=p$, $-1$ otherwise. Then $u_iM_{ij}$ is the margin favoring the row target. Average it separately over the eight agreements ($m_+$) and the eight conflicts ($m_-$). For each edit condition define
+\begin{equation}
+ C=\frac{m_++m_-}{2},\qquad H=\frac{m_+-m_-}{2}.
+ \label{eq:competition}
+\end{equation}
+$C$ is the mean margin aligned with the current state, and $H$ is the mean margin aligned with the cache. To see the latter, note that $u_j=u_i$ on agreements and $u_j=-u_i$ on conflicts. Thus averaging $u_jM_{ij}$ gives $H$. These are contrasts of observed scores. They require no assumption that the network adds two independent signals.
+
+\begin{figure}[t]
+\centering
+\fig{\columnwidth}{margins}
+\caption{\textbf{Relative advantage can reverse even when both contrasts fall.} Logit contrasts aligned with the state ($C$) and cache ($H$) on \qf{} Rail. Panel (a) shows the sample mean. Panel (b) shows the layout with the median decline in $H$ among the 41 strict switches where $H$ decreases.}
+\label{fig:competition}
+\end{figure}
+
+On \qf{} Rail the average conflict margin $C-H$ moves from $7.55$ to $-8.96$ logits, while the agreement margin $C+H$ stays positive ($24.11$ to $9.29$). Across all 384 layouts $H$ increases on average (Figure~\ref{fig:competition}a). Averages alone would make strengthening seem like a prerequisite for taking over.
+
+Individual switches contradict that account. In 41 of 238 strict switches across 32 base tables, $H$ decreases. Excluding layouts with a tie for first place leaves 39 of 232. In Figure~\ref{fig:competition}b, $H$ drops from $8.45$ to $8.16$, but $C$ drops from $17.55$ to $0.03$. The unrounded conflict margin moves from $9.09$ to $-8.13$. All eight conflicts reverse. This result rules out a necessary increase in the measured cache contrast. It leaves open whether particular components compensate elsewhere.
+
+\subsection{When a score response fails to control a choice}
+Within one edited row let the mean A-minus-B margins under caches supporting A and B be $m+s$ and $m-s$, respectively. Here $m$ is a shared preference and $s$ is half the change associated with reversing the target. The two means have the desired strict signs exactly when
+\begin{equation}
+ m+s>0,\quad m-s<0\quad\Longleftrightarrow\quad s>|m|.
+ \label{eq:threshold}
+\end{equation}
+A positive $s$ can coexist with a fixed winner. This is one way the second error arises. Even satisfying the inequality leaves two questions open. Are the signs correct in each cell? And does either target outrank every other candidate?
+
+We isolate the second question using the four-target design. With the edited state fixed, require C to beat D under the C cache and D to beat C under the D cache. Count a \emph{rival win} when both comparisons succeed but an original candidate A or B strictly beats the intended target on at least one trial. The denominator is all 1,728 states per condition, including those that fail the pairwise test.
+
+We first observed this joint event in 1,655 states on Gemma Rail. We then predicted a majority in three other conditions. It occurs in 1,353 states on Gemma Storage, 1,683 on \qe{} Rail and 1,720 on \qe{} Storage. Every lower interval endpoint exceeds 74\%. This pattern is already common before editing (Appendix~\ref{app:budget}). A target contrast can identify a genuine ranking response while missing the candidate responsible for the decision. We therefore also measure the target's margin over its strongest rival.
+
+\section{Where in generation is the decision made?}
+\label{sec:stage}
+\subsection{A large apparent gain with identical outputs}
+At the response cue, the most likely next token can lie outside the answer set. In a separate \qe{} four-target experiment we end the response cue with a newline. We pair each current state with two caches supporting different new letters and count a success only if both choices match their respective targets. We read the same runs in two ways. The first compares the four letters immediately after the newline. The second follows full-vocabulary generation to the first answer letter, allowing the model to emit the answer marker first.
+
+\begin{figure}[t]
+\centering
+\fig{\columnwidth}{generation}
+\caption{\textbf{A readout taken one step too early.} Each bar counts pairs where both answers match their respective cache targets. The restricted comparison suggests a gain of 1,232 pairs. All recorded Rail token sequences are identical before and after the edit.}
+\label{fig:step}
+\end{figure}
+
+On Rail, the estimated improvements differ by 71.30 pp $[68.23,74.36]$ (Figure~\ref{fig:step}). At the actual letter, the margin over the strongest rival still increases by an average of $1.27$ logits $[1.21,1.33]$. Here an effect on evidence survives to the response without changing a single generated sequence. On Storage the immediate count moves from 632 to 1,717 of 1,728, compared with 1,708 to 1,727 on the generated path.
+
+\subsection{What can the model still read after the marker?}
+Separate the cache into positions preceding the newline ($P$) and the newline position across blocks ($L$). Consider edited pairs that both produce the marker. Just before processing this common token, keep $L$ fixed and exchange $P$ in both directions. If the targets are C and D, require the outputs to be D and C after exchange. In the control, exchange equally long caches that differ only in a reference ID and retain the same target.
+
+Both directions follow the exchanged $P$ in 1,726/1,728 Rail pairs and 1,604/1,606 Storage pairs. No control pair exhibits the corresponding erroneous reversal. Counting all 122 Storage pairs without a shared marker as failures gives 1,604/1,728.
+
+The converse manipulation holds $P$ fixed and varies $L$. There are zero choice changes in 3,456 Rail comparisons and one in 3,212 Storage comparisons. Yet the winning margin changes without a change of winner in 3,297 and 3,025 comparisons, respectively. In the single Storage reversal, D still leads C by 10.875 logits. A overtakes D by moving from $0.25$ behind to $0.25$ ahead. The pairwise comparison misses the only change.
+
+A related localization check on \qf{} Rail gives a clue about the earlier cache. Of 2,653 changes induced by swapping the entire prior cache, swapping only records and question reproduces 5. Swapping only the options and response cue after the question reproduces 2,643. Text shared by the prompts can carry different contextual states. Those states could already encode an answer letter. We next remove the menu entirely.
+
+\section{Tracking a generated answer can preserve its errors}
+\label{sec:number}
+We adapt 16 English tables from the training split of TAT-QA \citep{zhu} into two-report change calculations. This development study asks whether the distinction between tracking and correctness survives unrestricted numerical answers. We vary report order and the assignment of revised values, giving 64 layouts. Each crosses two report instructions with two wordings. Report names identify external documents. Each document can influence both the current state and the cache.
+
+\paragraph{Free generation.}
+We cross all four states with all four recipients at block 30 of \qe{} on the final prompt token. We modify the state once and then let the model generate the entire answer without a supplied answer prefix. We use three strengths in Equation~\ref{eq:edit}, multiplying the subtracted term by $0$, $1/2$ or $1$. The reference for each column is the unedited response to that prompt alone.
+
+A layout exhibits complete reproduction if every cell reproduces its column's reference token sequence and the two reports have distinguishable reference answers under both wordings. Complete correctness requires all 16 cells to give the required numerical value. Empty, malformed and incomplete answers remain in the denominator.
+
+\begin{table}[t]
+\caption{\textbf{Reference tracking and correctness diverge.} Complete layouts out of 64 on the adapted numerical task. At strength zero the states are still crossed.}
+\label{tab:num}
+\tabstart
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Criterion & Zero & Half & Full\\
+\midrule
+Reproduce all references &18&18&24\\
+Answer every question correctly &4&4&4\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Consider one question with correct answers 390 and 393. The two reference answers under one wording are 389 and 383. With either state from the other wording, whose responses were $-390$ and $-393$, the two recipients still generate 389 and 383. All four outputs reproduce their columns and all four are wrong.
+
+The six additional complete layouts at full strength come from six different base tables (Table~\ref{tab:num}). Of their 96 cells, 81 already reproduced the reference. Of the remaining 15, 12 newly reproduce an incorrect value, including 10 previously correct answers. Over all 1,024 cells, reproduction rises only from 866 to 875 ($+0.88$ pp, descriptive interval $[-0.88,2.83]$). A few changes can complete an entire layout without a large average cell effect.
+
+\paragraph{Timing at fixed depth.}
+In a separate controlled continuation, we supply the shared beginning of the two correct answers on 15 eligible base tables. For example, 60 and 63 share the initial digit 6. We exchange the block-30 state either at the final prompt position or after that shared beginning. We apply no additional attenuation. When holding the cache fixed and varying the state, both answers match the state targets in 0/480 early and 214/480 late pairs. When holding the state fixed and varying the cache, both match the cache targets in 252/480 early and 10/480 late pairs. These tests are scored separately. The same block can support opposite diagnoses depending on how much computation remains before the distinguishing token (Appendix~\ref{app:num}).

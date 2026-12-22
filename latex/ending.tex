@@ -1,0 +1,29 @@
+\section{Related work}
+\paragraph{Decoding, localization and editing.}
+Amnesic probing tests behavioral reliance by removing decodable information \citep{elazar}. Causal tracing restores activations in corrupted runs to localize factual recall \citep{meng}. Localization scores and the efficacy of weight edits can diverge \citep{hase}. Our row-ending experiment illustrates the motivation shared with this work. The central problem here arises even when the response to an edit is known exactly. A preserved answer or a successful change does not identify the input whose target the model would follow under a new conflict.
+
+\paragraph{Interchange interventions.}
+Causal abstraction evaluates hypothesized computational structure through systematic exchanges of internal states \citep{geiger}. The choice of corruption and metric can materially alter activation-patching results \citep{zhang}. Recent work also patches key--value caches across fine-tuned and base models to trace transferred behavior \citep{loos}. Our contribution concerns the \emph{evaluation design} around such interventions. The crossed grid tests two competing choice rules within one frozen model both before and after a controlled edit. Swap-back then makes a fixed-response account and a target-tracking account disagree. The held-out comparison tests whether reversing the target buys more than repeating the observation.
+
+\paragraph{Compensation.}
+The Hydra effect describes compensatory responses of other components following an ablation \citep{hydra}. We measure a distinct quantity, the net change in a cache-aligned output contrast. A cache can prevail with a smaller measured contrast. Inferring a compensating increase from preserved performance alone would miss that case.
+
+\section{Discussion}
+A useful intervention report should answer three questions. Which candidate gained against which rival? Does the winner change again when the supporting input changes its target? Was the measurement taken at the step where the model actually selected its answer? Each missing observation admits a concrete alternative explanation in our data. A winner can stay ahead despite losing substantial margin, a fixed response can match a target once, and a letter can lead a restricted comparison while the model is preparing to emit punctuation.
+
+\paragraph{Scope and limitations.}
+The tests identify dependence over the inputs we exchange. A cache may carry a precomputed answer, an instruction, or intermediate evidence. Reproducing even an erroneous number leaves these possibilities open. The controlled design makes agreement and conflict exhaustively testable, at the cost of introducing hybrid states that may be rare in ordinary generation. The edit estimates a contrast within each layout. Equal-length controls test magnitude, while transfer of a direction estimated on other tables remains a separate question. Our direction controls on \qf{} do not establish the cause of Gemma's fixed responses.
+
+The experiments cover three models from two families, two related lookup domains and a small adapted numerical task. Block depth, formatting and the candidate set all affect the measured rate. The numerical results are development evidence, not a benchmark estimate for unmodified TAT-QA. The offline analysis in Appendix~\ref{app:offset} further shows why increasing agreement with the cache is a different objective from improving task accuracy.
+
+\paragraph{Reproducibility.}
+We provide candidate scores, table-level counts and CPU code for the central comparisons. Appendices~\ref{app:readers} and~\ref{app:budget} detail the interventions and calibration.
+
+\paragraph{Conclusion.}
+A stable answer can conceal a change in what controls it. A changed answer can coincide with a target the model does not track. Both errors become visible when the experiment varies what each input supports. Measure the margin against the strongest rival, then change the target and test whether the choice follows.
+
+\section*{Impact Statement}
+These diagnostics can reveal misleading evidence of success in model editing and auditing. They could also help steer a model toward a chosen but incorrect answer. Independent correctness tests remain essential, as our numerical examples demonstrate.
+
+\section*{AI Disclosure Statement}
+OpenAI ChatGPT and Codex agents assisted with hypothesis development, design of interventions and controls, implementation of data generators, inference and scoring code, analysis of saved outputs, and preparation of figures and manuscript text, including translation. AI feedback also informed the organization of the manuscript and the search for related work. The experiments use programmatically specified layouts, answer keys and scoring rules. The evaluated models produce the responses, and no generative judge assigns correctness. Verification included comparisons of saved outputs with independent scoring scripts, checks of identical inputs and cache alignment, and reconciliation of reported counts with analysis records. Separate AI-assisted analyses are computational cross-checks, not independent human replications.
